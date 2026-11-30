@@ -137,7 +137,23 @@ void DS_AppMain_Test_SBTimeout(void)
     UtAssert_VOIDCALL(DS_AppMain());
 
     /* Verify results */
-    UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 2);
+    UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 1);
+}
+
+void DS_AppMain_Test_SBNoMessage(void)
+{
+    /* Set to exit loop after first run */
+    UT_SetDefaultReturnValue(UT_KEY(CFE_ES_RunLoop), true);
+    UT_SetDeferredRetcode(UT_KEY(CFE_ES_RunLoop), 2, false);
+
+    /* Set to satisfy subsequent condition "Result == CFE_SB_NO_MESSAGE" immediately after call to CFE_SB_RcvMsg */
+    UT_SetDefaultReturnValue(UT_KEY(CFE_SB_ReceiveBuffer), CFE_SB_NO_MESSAGE);
+
+    /* Execute the function being tested */
+    UtAssert_VOIDCALL(DS_AppMain());
+
+    /* Verify results */
+    UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 1);
 }
 
 void DS_AppInitialize_Test_Nominal(void)
@@ -148,7 +164,7 @@ void DS_AppInitialize_Test_Nominal(void)
     UtAssert_INT32_EQ(DS_AppInitialize(), CFE_SUCCESS);
 
     /* Verify results */
-    UtAssert_UINT32_EQ(DS_AppData.AppEnableState, DS_DEF_ENABLE_STATE);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.AppEnableState, DS_DEF_ENABLE_STATE);
 
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[0].FileHandle));
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[DS_DEST_FILE_CNT / 2].FileHandle));
@@ -171,7 +187,7 @@ void DS_AppInitialize_Test_EVSRegisterError(void)
     UtAssert_INT32_EQ(DS_AppInitialize(), -1);
 
     /* Verify results */
-    UtAssert_UINT32_EQ(DS_AppData.AppEnableState, DS_DEF_ENABLE_STATE);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.AppEnableState, DS_DEF_ENABLE_STATE);
 
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[0].FileHandle));
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[DS_DEST_FILE_CNT / 2].FileHandle));
@@ -189,7 +205,7 @@ void DS_AppInitialize_Test_SBCreatePipeError(void)
     UtAssert_INT32_EQ(DS_AppInitialize(), -1);
 
     /* Verify results */
-    UtAssert_UINT32_EQ(DS_AppData.AppEnableState, DS_DEF_ENABLE_STATE);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.AppEnableState, DS_DEF_ENABLE_STATE);
 
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[0].FileHandle));
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[DS_DEST_FILE_CNT / 2].FileHandle));
@@ -211,7 +227,7 @@ void DS_AppInitialize_Test_SBSubscribeHKError(void)
     UtAssert_INT32_EQ(DS_AppInitialize(), -1);
 
     /* Verify results */
-    UtAssert_UINT32_EQ(DS_AppData.AppEnableState, DS_DEF_ENABLE_STATE);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.AppEnableState, DS_DEF_ENABLE_STATE);
 
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[0].FileHandle));
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[DS_DEST_FILE_CNT / 2].FileHandle));
@@ -233,7 +249,7 @@ void DS_AppInitialize_Test_SBSubscribeDSError(void)
     UtAssert_INT32_EQ(DS_AppInitialize(), -1);
 
     /* Verify results */
-    UtAssert_UINT32_EQ(DS_AppData.AppEnableState, DS_DEF_ENABLE_STATE);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.AppEnableState, DS_DEF_ENABLE_STATE);
 
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[0].FileHandle));
     UtAssert_BOOL_FALSE(OS_ObjectIdDefined(DS_AppData.FileStatus[DS_DEST_FILE_CNT / 2].FileHandle));
@@ -257,14 +273,14 @@ void DS_AppStorePacket_Test_Nominal(void)
     UT_SetDataBuffer(UT_KEY(CFE_MSG_GetSize), &forced_Size, sizeof(forced_Size), false);
     UT_SetDataBuffer(UT_KEY(CFE_MSG_GetFcnCode), &forced_CmdCode, sizeof(forced_CmdCode), false);
 
-    DS_AppData.AppEnableState = DS_ENABLED;
+    DS_AppData.HkTlm.Payload.AppEnableState = DS_ENABLED;
 
     /* Execute the function being tested */
     UtAssert_VOIDCALL(DS_AppStorePacket(MessageID, &UT_CmdBuf.Buf));
 
     /* Verify results -- IgnoredPktCounter increments in call to DS_FileStorePacket() */
-    UtAssert_UINT32_EQ(DS_AppData.IgnoredPktCounter, 0);
-    UtAssert_UINT32_EQ(DS_AppData.DisabledPktCounter, 0);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.IgnoredPktCounter, 0);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.DisabledPktCounter, 0);
 
     UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 0);
     UtAssert_STUB_COUNT(DS_FileStorePacket, 1);
@@ -281,13 +297,13 @@ void DS_AppStorePacket_Test_DSDisabled(void)
     UT_SetDataBuffer(UT_KEY(CFE_MSG_GetSize), &forced_Size, sizeof(forced_Size), false);
     UT_SetDataBuffer(UT_KEY(CFE_MSG_GetFcnCode), &forced_CmdCode, sizeof(forced_CmdCode), false);
 
-    DS_AppData.AppEnableState = DS_DISABLED;
+    DS_AppData.HkTlm.Payload.AppEnableState = DS_DISABLED;
 
     /* Execute the function being tested */
     UtAssert_VOIDCALL(DS_AppStorePacket(MessageID, &UT_CmdBuf.Buf));
 
     /* Verify results */
-    UtAssert_UINT32_EQ(DS_AppData.DisabledPktCounter, 1);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.DisabledPktCounter, 1);
 
     UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 0);
 }
@@ -303,14 +319,14 @@ void DS_AppStorePacket_Test_FilterTableNotLoaded(void)
     UT_SetDataBuffer(UT_KEY(CFE_MSG_GetSize), &forced_Size, sizeof(forced_Size), false);
     UT_SetDataBuffer(UT_KEY(CFE_MSG_GetFcnCode), &forced_CmdCode, sizeof(forced_CmdCode), false);
 
-    DS_AppData.AppEnableState = DS_ENABLED;
-    DS_AppData.FilterTblPtr   = 0;
+    DS_AppData.HkTlm.Payload.AppEnableState = DS_ENABLED;
+    DS_AppData.FilterTblPtr                 = 0;
 
     /* Execute the function being tested */
     UtAssert_VOIDCALL(DS_AppStorePacket(MessageID, &UT_CmdBuf.Buf));
 
     /* Verify results */
-    UtAssert_UINT32_EQ(DS_AppData.IgnoredPktCounter, 1);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.IgnoredPktCounter, 1);
 
     UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 0);
 }
@@ -326,14 +342,14 @@ void DS_AppStorePacket_Test_DestFileTableNotLoaded(void)
     UT_SetDataBuffer(UT_KEY(CFE_MSG_GetSize), &forced_Size, sizeof(forced_Size), false);
     UT_SetDataBuffer(UT_KEY(CFE_MSG_GetFcnCode), &forced_CmdCode, sizeof(forced_CmdCode), false);
 
-    DS_AppData.AppEnableState = DS_ENABLED;
-    DS_AppData.DestFileTblPtr = 0;
+    DS_AppData.HkTlm.Payload.AppEnableState = DS_ENABLED;
+    DS_AppData.DestFileTblPtr               = 0;
 
     /* Execute the function being tested */
     UtAssert_VOIDCALL(DS_AppStorePacket(MessageID, &UT_CmdBuf.Buf));
 
     /* Verify results */
-    UtAssert_UINT32_EQ(DS_AppData.IgnoredPktCounter, 1);
+    UtAssert_UINT32_EQ(DS_AppData.HkTlm.Payload.IgnoredPktCounter, 1);
 
     UtAssert_STUB_COUNT(CFE_EVS_SendEvent, 0);
 }
@@ -344,6 +360,7 @@ void UtTest_Setup(void)
     UT_DS_TEST_ADD(DS_AppMain_Test_AppInitializeError);
     UT_DS_TEST_ADD(DS_AppMain_Test_SBError);
     UT_DS_TEST_ADD(DS_AppMain_Test_SBTimeout);
+    UT_DS_TEST_ADD(DS_AppMain_Test_SBNoMessage);
 
     UT_DS_TEST_ADD(DS_AppInitialize_Test_Nominal);
     UT_DS_TEST_ADD(DS_AppInitialize_Test_EVSRegisterError);
