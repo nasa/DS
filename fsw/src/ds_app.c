@@ -123,6 +123,10 @@ void DS_AppMain(void)
             DS_TableManageDestFile();
             DS_TableManageFilter();
         }
+        else if (Result == CFE_SB_NO_MESSAGE)
+        {
+            /* no action, but also no error */
+        }
         else
         {
             /*
@@ -141,7 +145,7 @@ void DS_AppMain(void)
     /*
     ** Check for "fatal" process error...
     */
-    if (Result != CFE_SUCCESS)
+    if (RunStatus == CFE_ES_RunStatus_APP_ERROR)
     {
         /*
         ** Send an event describing the reason for the termination...
@@ -177,15 +181,22 @@ void DS_AppMain(void)
 CFE_Status_t DS_AppInitialize(void)
 {
     CFE_Status_t Result;
-    int32        i = 0;
+    int32        i;
 
     /*
     ** Initialize global data structure...
     */
     memset(&DS_AppData, 0, sizeof(DS_AppData));
 
-    DS_AppData.AppEnableState  = DS_DEF_ENABLE_STATE;
-    DS_AppData.EnableMoveFiles = DS_MOVE_FILES;
+    /*
+    ** Initialize housekeeping packet...
+    */
+    CFE_MSG_Init(CFE_MSG_PTR(DS_AppData.HkTlm.TelemetryHeader),
+                 CFE_SB_ValueToMsgId(DS_HK_TLM_MID),
+                 sizeof(DS_HkPacket_t));
+
+    DS_AppData.HkTlm.Payload.AppEnableState = DS_DEF_ENABLE_STATE;
+    DS_AppData.EnableMoveFiles              = DS_MOVE_FILES;
 
     /*
     ** Mark files as closed
@@ -290,12 +301,12 @@ CFE_Status_t DS_AppInitialize(void)
 
 void DS_AppStorePacket(CFE_SB_MsgId_t MessageID, const CFE_SB_Buffer_t *BufPtr)
 {
-    if (DS_AppData.AppEnableState == DS_DISABLED)
+    if (DS_AppData.HkTlm.Payload.AppEnableState == DS_DISABLED)
     {
         /*
         ** Application must be enabled in order to store data...
         */
-        DS_AppData.DisabledPktCounter++;
+        DS_AppData.HkTlm.Payload.DisabledPktCounter++;
     }
     else if ((DS_AppData.FilterTblPtr == (DS_FilterTable_t *)NULL)
              || (DS_AppData.DestFileTblPtr == (DS_DestFileTable_t *)NULL))
@@ -303,7 +314,7 @@ void DS_AppStorePacket(CFE_SB_MsgId_t MessageID, const CFE_SB_Buffer_t *BufPtr)
         /*
         ** Must have both tables loaded in order to store data...
         */
-        DS_AppData.IgnoredPktCounter++;
+        DS_AppData.HkTlm.Payload.IgnoredPktCounter++;
     }
     else
     {
