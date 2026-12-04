@@ -75,7 +75,7 @@
           <Enumeration label="DISABLED" value="0" shortDescription="Disabled State" />
           <Enumeration label="ENABLED" value="1" shortDescription="Enabled State" />
         </EnumerationList>
-        <IntegerDataEncoding sizeInBits="16" encoding="unsigned" />
+        <IntegerDataEncoding sizeInBits="16" encoding="unsigned"  byteOrder="${CFE_MISSION/DATA_BYTE_ORDER}" />
       </EnumeratedDataType>
 
       <ContainerDataType name="DestFileEntry" shortDescription="Get Destination table entry" >
